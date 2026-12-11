@@ -131,3 +131,61 @@ def test_harvest_without_energy():
     state = state_with({"crop": config.RIPE_GROWTH}, energy=0)
     with pytest.raises(GameError, match="Not enough energy"):
         rules.harvest(state, 0, 0)
+
+
+def test_swat_success():
+    """Swatting removes the bug, keeps the crop, adds score, and costs only energy"""
+    state = state_with({"crop": 2, "bug": True}, coins=0)
+    new_state = rules.swat(state, 0, 0)
+    assert new_state["plots"][0][0] == {"crop": 2, "bug": False}
+    assert new_state["energy"] == state["energy"] - config.SWAT_ENERGY
+    assert new_state["coins"] == 0
+    assert new_state["score"] == state["score"] + config.SWAT_SCORE
+
+
+def test_swat_plot_without_bug():
+    """There's nothing to swat on a clean plot"""
+    with pytest.raises(GameError, match="no bug"):
+        rules.swat(state_with(), 0, 0)
+
+
+def test_swat_without_energy():
+    """Swatting needs energy"""
+    state = state_with({"bug": True}, energy=0)
+    with pytest.raises(GameError, match="Not enough energy"):
+        rules.swat(state, 0, 0)
+
+
+# Tests shared by all actions
+ACTIONS = [rules.plant, rules.harvest, rules.swat]
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_actions_rejected_when_season_is_over(action):
+    """Nothing can be done once the game is finished."""
+    state = state_with(status="finished")
+    with pytest.raises(GameError, match="season is over"):
+        action(state, 0, 0)
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_actions_rejected_outside_the_field(action):
+    """Positions off the grid are rejected"""
+    with pytest.raises(GameError, match="outside the field"):
+        action(state_with(), -1, 0)
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_actions_reject_non_integer_positions(action):
+    """Positions must be whole numbers"""
+    with pytest.raises(GameError, match="whole numbers"):
+        action(state_with(), "0", 0)
+
+
+def test_failed_action_changes_nothing():
+    """A rejected action doesn't spend anything"""
+    state = state_with(energy=0)
+    before = copy.deepcopy(state)
+    with pytest.raises(GameError):
+        rules.plant(state, 0, 0)
+    assert state == before

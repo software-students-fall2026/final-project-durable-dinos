@@ -103,3 +103,18 @@ def harvest(state, row, col):
     new_state["score"] += config.HARVEST_SCORE
     new_state["plots"][row][col]["crop"] = None
     return new_state
+
+
+def swat(state, row, col):
+    """Remove the bug from a plot. Costs energy only, no coins"""
+    _check_active(state)
+    plot = _get_plot(state, row, col)
+    if not plot["bug"]:
+        raise GameError("There is no bug on that plot")
+    _check_energy(state, config.SWAT_ENERGY)
+
+    new_state = copy.deepcopy(state)
+    new_state["energy"] -= config.SWAT_ENERGY
+    new_state["score"] += config.SWAT_SCORE
+    new_state["plots"][row][col]["bug"] = False
+    return new_state
