@@ -8,11 +8,40 @@ State layout (one game):
     plots: a 2D list indexed [row][col] of {"crop": None or 0,1,2,3, "bug": bool}
 """
 
+import copy
 import config
 
 
 class GameError(Exception):
     """Raised when an action isn't allowed. This becomes a 400 to routes"""
+
+
+def _check_active(state):
+    """Raise GameError if the season is already over"""
+    if state["status"] != "active":
+        raise GameError("The season is over")
+
+
+def _get_plot(state, row, col):
+    """Return the plot at (row, col), or raise GameError if it isn't valid"""
+    plots = state["plots"]
+    if not isinstance(row, int) or not isinstance(col, int):
+        raise GameError("Plot position must be whole numbers")
+    if not 0 <= row < len(plots) or not 0 <= col < len(plots[0]):
+        raise GameError("That plot is outside the field")
+    return plots[row][col]
+
+
+def _check_energy(state, cost):
+    """Raise GameError if the player can't pay the energy cost"""
+    if state["energy"] < cost:
+        raise GameError("Not enough energy")
+
+
+def _check_coins(state, cost):
+    """Raise GameError if the player can't pay the energy cost"""
+    if state["coins"] < cost:
+        raise GameError("Not enough coins")
 
 
 def new_game():
@@ -25,10 +54,30 @@ def new_game():
         "coins": config.START_COINS,
         "score": config.START_SCORE,
         "status": "active",
-        # Nested for loops create the rows then cols of the plot grid, initialized to starting variables
+        # Nested for loops create the rows then cols of the plot grid, initialized to starting vars
         # _ is a throwaway variable, as you don't need to track the index of the loop at all
         "plots": [
             [{"crop": None, "bug": False} for _ in range(config.GRID_START)]
             for _ in range(config.GRID_START)
         ],
     }
+
+
+def plant(state, row, col):
+    """Plant a crop (growth 0) on an empty plot with no bug"""
+    _check_active(state)
+    plot = _get_plot(state, row, col)
+    if plot["crop"] is not None:
+        raise GameError("That plot already has a crop")
+    if plot["bug"]:
+        raise GameError("Swat the bug before planting")
+    _check_energy(state, config.PLANT_ENERGY)
+    _check_coins(state, config.PLANT_COINS)
+
+    # Can't mutate state, otherwise it'll raise a GameError halfway through
+    # Shallow copies have nested plot values stay as shared references, so we want a deep copy
+    new_state = copy.deepcopy(state)
+    new_state["energy"] -= config.PLANT_ENERGY
+    new_state["coins"] -= config.PLANT_COINS
+    new_state["plots"][row][col]["crop"] = 0
+    return new_state

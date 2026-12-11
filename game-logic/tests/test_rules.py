@@ -1,7 +1,22 @@
 """Tests for the game rules"""
 
+import copy
+import pytest
+
 import config
 import rules
+from rules import GameError
+
+
+# Helper function so you don't have to continuously build new states
+# **changes allows for packing extra args into a dict
+def state_with(plot=None, row=0, col=0, **changes):
+    """Build a new game, then change one plot and/or top-level fields"""
+    state = rules.new_game()
+    state.update(changes)  # .update() modifies the dict in place
+    if plot is not None:
+        state["plots"][row][col].update(plot)
+    return state
 
 
 def test_new_game_starting_values():
@@ -34,3 +49,48 @@ def test_new_game_plots_are_independent():
     assert plots[0][0]["bug"] is False
     assert plots[0][1]["crop"] is None
     assert plots[1][0]["crop"] is None
+
+
+def test_plant_success():
+    """Planting starts a crop at growth 0 and spends energy and coins"""
+    state = state_with()
+    new_state = rules.plant(state, 1, 2)
+    assert new_state["plots"][1][2]["crop"] == 0
+    assert new_state["energy"] == state["energy"] - config.PLANT_ENERGY
+    assert new_state["coins"] == state["coins"] - config.PLANT_COINS
+
+
+def test_plant_does_not_change_the_original_state():
+    """Actions return a new state and leave the old one alone"""
+    state = state_with()
+    before = copy.deepcopy(state)
+    rules.plant(state, 0, 0)
+    assert state == before
+
+
+def test_plant_on_previously_planted_plot():
+    """A plot with a crop can't be planted again, even a new crop at 0"""
+    state = state_with({"crop": 0})
+    with pytest.raises(GameError, match="already has a crop"):
+        rules.plant(state, 0, 0)
+
+
+def test_plant_on_plot_with_bug():
+    """A bug has to be swatted before planting"""
+    state = state_with({"bug": True})
+    with pytest.raises(GameError, match="Swat the bug"):
+        rules.plant(state, 0, 0)
+
+
+def test_plant_without_energy():
+    """Planting needs energy"""
+    state = state_with(energy=config.PLANT_ENERGY - 1)
+    with pytest.raises(GameError, match="Not enough energy"):
+        rules.plant(state, 0, 0)
+
+
+def test_plant_without_coins():
+    """Planting needs coins"""
+    state = state_with(coins=config.PLANT_COINS - 1)
+    with pytest.raises(GameError, match="Not enough coins"):
+        rules.plant(state, 0, 0)
