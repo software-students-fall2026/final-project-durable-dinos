@@ -2,34 +2,16 @@
 
 import os
 
-from flask import Flask, render_template
+from flask import Flask, jsonify
 
 app = Flask(__name__)
 app.config["GAME_API_URL"] = os.environ.get("GAME_API_URL", "http://localhost:5001")
 
 
-@app.route("/")
-def index():
-    """Show the home page"""
-    return render_template("index.html")
-
-
-@app.route("/game")
-def game():
-    """Show the game board"""
-    return render_template("game.html")
-
-
-@app.route("/leaderboard")
-def leaderboard():
-    """Show the high scores"""
-    return render_template("leaderboard.html")
-
-
-@app.route("/rules")
-def rules():
-    """Show how to play"""
-    return render_template("rules.html")
+@app.route("/health")
+def health():
+    """Report that the service is up."""
+    return jsonify(status="ok")
 
 
 if __name__ == "__main__":  # pragma: no cover
