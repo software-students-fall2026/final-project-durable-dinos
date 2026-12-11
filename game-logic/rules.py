@@ -81,3 +81,25 @@ def plant(state, row, col):
     new_state["coins"] -= config.PLANT_COINS
     new_state["plots"][row][col]["crop"] = 0
     return new_state
+
+
+def harvest(state, row, col):
+    """Harvest a ripe crop for coins and score. A bug on the plot stops this"""
+    _check_active(state)
+    plot = _get_plot(state, row, col)
+    if plot["crop"] is None:
+        raise GameError("There is nothing to harvest here")
+    if plot["crop"] < config.RIPE_GROWTH:
+        raise GameError("That crop isn't ripe yet")
+    if plot["bug"] is True:
+        raise GameError("Swat the bug before harvesting")
+    _check_energy(state, config.HARVEST_ENERGY)
+
+    # Can't mutate state, otherwise it'll raise a GameError halfway through
+    # Shallow copies have nested plot values stay as shared references, so we want a deep copy
+    new_state = copy.deepcopy(state)
+    new_state["energy"] -= config.HARVEST_ENERGY
+    new_state["coins"] += config.HARVEST_COINS
+    new_state["score"] += config.HARVEST_SCORE
+    new_state["plots"][row][col]["crop"] = None
+    return new_state

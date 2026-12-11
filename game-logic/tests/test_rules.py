@@ -94,3 +94,40 @@ def test_plant_without_coins():
     state = state_with(coins=config.PLANT_COINS - 1)
     with pytest.raises(GameError, match="Not enough coins"):
         rules.plant(state, 0, 0)
+
+
+def test_harvest_success():
+    """Harvesting a ripe crop clears the plot and pays out coins and score"""
+    state = state_with({"crop": config.RIPE_GROWTH})
+    new_state = rules.harvest(state, 0, 0)
+    assert new_state["plots"][0][0]["crop"] is None
+    assert new_state["energy"] == state["energy"] - config.HARVEST_ENERGY
+    assert new_state["coins"] == state["coins"] + config.HARVEST_COINS
+    assert new_state["score"] == state["score"] + config.HARVEST_SCORE
+
+
+def test_harvest_ripe_crop_with_bug():
+    """A bug stops a harvest"""
+    state = state_with({"crop": config.RIPE_GROWTH, "bug": True})
+    with pytest.raises(GameError, match="Swat the bug"):
+        rules.harvest(state, 0, 0)
+
+
+def test_harvest_unripe_crop():
+    """A crop that hasn't reached full growth can't be harvested"""
+    state = state_with({"crop": config.RIPE_GROWTH - 1})
+    with pytest.raises(GameError, match="isn't ripe"):
+        rules.harvest(state, 0, 0)
+
+
+def test_harvest_empty_plot():
+    """There's nothing to harvest on an empty plot"""
+    with pytest.raises(GameError, match="nothing to harvest"):
+        rules.harvest(state_with(), 0, 0)
+
+
+def test_harvest_without_energy():
+    """Harvesting needs energy"""
+    state = state_with({"crop": config.RIPE_GROWTH}, energy=0)
+    with pytest.raises(GameError, match="Not enough energy"):
+        rules.harvest(state, 0, 0)
