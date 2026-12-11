@@ -22,6 +22,7 @@ HARVEST_ENERGY = 1
 HARVEST_COINS = 5  # Yields 5 coins
 HARVEST_SCORE = 10
 SWAT_ENERGY = 1
+SWAT_SCORE = 5
 
 # Bugs
 EAT_PENALTY = 5  # Score lost when a bug eats a ripe crop
