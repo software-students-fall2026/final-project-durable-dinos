@@ -190,5 +190,5 @@ def end_day(state, rng=random):
     _spread_bugs(new_state, rng)
     _spawn_bug(new_state, rng)
     new_state["day"] += 1
-    new_state["energy"] = config.MAX_ENERGY
+    new_state["energy"] = new_state["max_energy"]
     return new_state
