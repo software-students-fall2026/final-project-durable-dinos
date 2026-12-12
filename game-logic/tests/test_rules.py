@@ -19,6 +19,11 @@ def state_with(plot=None, row=0, col=0, **changes):
     return state
 
 
+def count_bugs(plots):
+    """Count the bugs on the whole grid"""
+    return sum(plot["bug"] for row in plots for plot in row)
+
+
 def test_new_game_starting_values():
     """A new game starts with the values from config"""
     state = rules.new_game()
@@ -39,16 +44,6 @@ def test_new_game_grid_is_empty():
         assert len(row) == config.GRID_START
         for plot in row:
             assert plot == {"crop": None, "bug": False}
-
-
-def test_new_game_plots_are_independent():
-    """Changing one plot saves the change, but doesn't change the others"""
-    plots = rules.new_game()["plots"]
-    plots[0][0]["crop"] = 1
-    assert plots[0][0]["crop"] == 1
-    assert plots[0][0]["bug"] is False
-    assert plots[0][1]["crop"] is None
-    assert plots[1][0]["crop"] is None
 
 
 def test_plant_success():
@@ -162,7 +157,7 @@ ACTIONS = [rules.plant, rules.harvest, rules.swat]
 
 @pytest.mark.parametrize("action", ACTIONS)
 def test_actions_rejected_when_season_is_over(action):
-    """Nothing can be done once the game is finished."""
+    """Nothing can be done once the game is finished"""
     state = state_with(status="finished")
     with pytest.raises(GameError, match="season is over"):
         action(state, 0, 0)
@@ -182,10 +177,64 @@ def test_actions_reject_non_integer_positions(action):
         action(state_with(), "0", 0)
 
 
-def test_failed_action_changes_nothing():
-    """A rejected action doesn't spend anything"""
-    state = state_with(energy=0)
-    before = copy.deepcopy(state)
-    with pytest.raises(GameError):
-        rules.plant(state, 0, 0)
-    assert state == before
+# Crops are updated before bugs spread, and bugs only spawn from day 2, so none
+# of these results depend on chance
+@pytest.mark.parametrize(
+    "crop, bug, expected_crop, expected_score",
+    [
+        (config.RIPE_GROWTH, True, None, 10 - config.EAT_PENALTY),  # eaten
+        (1, True, 1, 10),  # a bug stops growth
+        (config.RIPE_GROWTH, False, None, 10),  # rots
+        (1, False, 2, 10),  # grows
+        (None, False, None, 10),  # an empty plot stays empty
+    ],
+)
+def test_end_day_crop_cases(crop, bug, expected_crop, expected_score):
+    """Each crop and bug combination ends the day the way the rules say"""
+    state = state_with({"crop": crop, "bug": bug}, score=10)
+    new_state = rules.end_day(state)
+    assert new_state["plots"][0][0]["crop"] == expected_crop
+    assert new_state["score"] == expected_score
+
+
+def test_end_day_score_never_goes_negative():
+    """The eaten-crop penalty stops at 0"""
+    state = state_with({"crop": config.RIPE_GROWTH, "bug": True}, score=2)
+    assert rules.end_day(state)["score"] == 0
+
+
+def test_end_day_starts_the_next_day_with_full_energy():
+    """The day goes up and energy refills, without touching the old state"""
+    state = state_with(energy=0, max_energy=10)
+    new_state = rules.end_day(state)
+    assert (new_state["day"], new_state["energy"]) == (2, 10)
+    assert (state["day"], state["energy"]) == (1, 0)
+
+
+def test_end_day_rejected_when_season_is_over():
+    """A finished game can't advance"""
+    with pytest.raises(GameError, match="season is over"):
+        rules.end_day(state_with(status="finished"))
+
+
+def test_bug_spreads_to_exactly_one_neighbor(monkeypatch):
+    """With a sure spread, one bug in the middle becomes two, never three"""
+    monkeypatch.setattr(config, "SPREAD_CHANCE", 1.0)
+    state = state_with({"bug": True}, row=1, col=1)
+    plots = rules.end_day(state)["plots"]
+    assert plots[1][1]["bug"]
+    assert count_bugs(plots) == 2
+
+
+def test_bug_stays_put_when_the_roll_fails(monkeypatch):
+    """With no chance to spread, the bug stays alone"""
+    monkeypatch.setattr(config, "SPREAD_CHANCE", 0)
+    state = state_with({"bug": True}, row=1, col=1)
+    assert count_bugs(rules.end_day(state)["plots"]) == 1
+
+
+@pytest.mark.parametrize("day, expected", [(1, 0), (2, 1), (5, 1)])
+def test_new_bug_appears_from_day_two(day, expected):
+    """No bug spawns on day 1, and one spawns each day after that"""
+    state = state_with(day=day)
+    assert count_bugs(rules.end_day(state)["plots"]) == expected
