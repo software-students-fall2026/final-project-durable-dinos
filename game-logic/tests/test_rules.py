@@ -238,3 +238,97 @@ def test_new_bug_appears_from_day_two(day, expected):
     """No bug spawns on day 1, and one spawns each day after that"""
     state = state_with(day=day)
     assert count_bugs(rules.end_day(state)["plots"]) == expected
+
+
+def test_upgrade_energy_raises_max_and_price_climbs():
+    """Each energy upgrade adds max energy, and the second one costs more"""
+    state = rules.upgrade_energy(state_with(coins=100))
+    assert state["max_energy"] == config.START_ENERGY + config.ENERGY_UPGRADE_AMOUNT
+    assert state["coins"] == 100 - config.ENERGY_UPGRADE_COSTS[0]
+
+    state = rules.upgrade_energy(state)
+    assert state["max_energy"] == (
+        config.START_ENERGY + 2 * config.ENERGY_UPGRADE_AMOUNT
+    )
+    assert state["coins"] == (
+        100 - config.ENERGY_UPGRADE_COSTS[0] - config.ENERGY_UPGRADE_COSTS[1]
+    )
+
+
+def test_upgrade_energy_rejected_at_the_cap():
+    """Energy can't go past the maximum"""
+    state = state_with(coins=1000, max_energy=config.MAX_ENERGY)
+    with pytest.raises(GameError, match="maximum"):
+        rules.upgrade_energy(state)
+
+
+def test_expand_field_adds_a_row_and_column():
+    """Expanding keeps existing plots and adds empty ones"""
+    state = state_with(coins=100)
+    state["plots"][0][0]["crop"] = 1
+    new_state = rules.expand_field(state)
+    size = config.GRID_START + 1
+    assert len(new_state["plots"]) == size
+    assert all(len(row) == size for row in new_state["plots"])
+    assert new_state["plots"][0][0]["crop"] == 1
+    assert new_state["plots"][size - 1][size - 1] == {"crop": None, "bug": False}
+    assert new_state["coins"] == 100 - config.EXPAND_COSTS[size]
+
+
+def test_expand_field_rejected_at_max_size():
+    """The field can't grow past the maximum size"""
+    state = state_with(coins=1000)
+    for _ in range(config.GRID_MAX - config.GRID_START):
+        state = rules.expand_field(state)
+    with pytest.raises(GameError, match="maximum"):
+        rules.expand_field(state)
+
+
+UPGRADES = [rules.upgrade_energy, rules.expand_field]
+
+
+@pytest.mark.parametrize("upgrade", UPGRADES)
+def test_upgrades_need_enough_coins(upgrade):
+    """Both upgrades are rejected when the player can't pay"""
+    with pytest.raises(GameError, match="Not enough coins"):
+        upgrade(state_with(coins=0))
+
+
+@pytest.mark.parametrize("upgrade", UPGRADES)
+def test_upgrades_rejected_when_season_is_over(upgrade):
+    """Nothing can be bought after the season ends"""
+    with pytest.raises(GameError, match="season is over"):
+        upgrade(state_with(coins=1000, status="finished"))
+
+
+def test_ending_the_last_day_finishes_the_game():
+    """The last day ends the season, and the day count stays at the last day"""
+    new_state = rules.end_day(state_with(day=config.SEASON_DAYS))
+    assert new_state["status"] == "finished"
+    assert new_state["day"] == config.SEASON_DAYS
+
+
+def test_submit_initials_saves_them_in_capitals():
+    """Initials are stored in capitals"""
+    state = state_with(status="finished")
+    assert rules.submit_initials(state, "abc")["player"] == "ABC"
+
+
+@pytest.mark.parametrize("initials", ["AB", "ABCD", "A1C", "A C", "", None])
+def test_submit_initials_must_be_three_letters(initials):
+    """Anything other than exactly 3 letters is rejected"""
+    with pytest.raises(GameError, match="3 letters"):
+        rules.submit_initials(state_with(status="finished"), initials)
+
+
+def test_submit_initials_only_on_a_finished_game():
+    """Initials can't be saved while the season is still going"""
+    with pytest.raises(GameError, match="isn't over"):
+        rules.submit_initials(state_with(), "ABC")
+
+
+def test_submit_initials_only_once():
+    """Initials can't be changed after they're saved"""
+    state = state_with(status="finished", player="ABC")
+    with pytest.raises(GameError, match="already"):
+        rules.submit_initials(state, "XYZ")

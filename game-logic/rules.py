@@ -189,6 +189,64 @@ def end_day(state, rng=random):
     _update_crops(new_state)
     _spread_bugs(new_state, rng)
     _spawn_bug(new_state, rng)
+    if new_state["day"] >= config.SEASON_DAYS:
+        new_state["status"] = "finished"
+        return new_state
     new_state["day"] += 1
     new_state["energy"] = new_state["max_energy"]
+    return new_state
+
+
+def upgrade_energy(state):
+    """Buy more max energy. The price rises with each upgrade bought"""
+    _check_active(state)
+    bought = (state["max_energy"] - config.START_ENERGY) // config.ENERGY_UPGRADE_AMOUNT
+    if state["max_energy"] >= config.MAX_ENERGY or bought >= len(
+        config.ENERGY_UPGRADE_COSTS
+    ):
+        raise GameError("Energy is already at the maximum")
+    cost = config.ENERGY_UPGRADE_COSTS[bought]
+    if state["coins"] < cost:
+        raise GameError("Not enough coins")
+
+    new_state = copy.deepcopy(state)
+    new_state["coins"] -= cost
+    new_state["max_energy"] += config.ENERGY_UPGRADE_AMOUNT
+    return new_state
+
+
+def expand_field(state):
+    """Grow the field by one row and one column of empty plots"""
+    _check_active(state)
+    size = len(state["plots"])
+    if size >= config.GRID_MAX:
+        raise GameError("The field is already at its maximum size")
+    cost = config.EXPAND_COSTS[size + 1]
+    if state["coins"] < cost:
+        raise GameError("Not enough coins")
+
+    new_state = copy.deepcopy(state)
+    new_state["coins"] -= cost
+    for row in new_state["plots"]:
+        row.append({"crop": None, "bug": False})
+    new_state["plots"].append([{"crop": None, "bug": False} for _ in range(size + 1)])
+    return new_state
+
+
+def submit_initials(state, initials):
+    """Save the player's 3 initials once the season is over"""
+    if state["status"] != "finished":
+        raise GameError("The season isn't over yet")
+    if state["player"] is not None:
+        raise GameError("Initials have already been submitted")
+    if not (
+        isinstance(initials, str)
+        and len(initials) == 3
+        and initials.isascii()  # Refuses accent marks
+        and initials.isalpha()
+    ):
+        raise GameError("Initials must be exactly 3 letters")
+
+    new_state = copy.deepcopy(state)
+    new_state["player"] = initials.upper()
     return new_state
