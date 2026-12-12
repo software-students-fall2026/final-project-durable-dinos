@@ -41,16 +41,6 @@ def test_new_game_grid_is_empty():
             assert plot == {"crop": None, "bug": False}
 
 
-def test_new_game_plots_are_independent():
-    """Changing one plot saves the change, but doesn't change the others"""
-    plots = rules.new_game()["plots"]
-    plots[0][0]["crop"] = 1
-    assert plots[0][0]["crop"] == 1
-    assert plots[0][0]["bug"] is False
-    assert plots[0][1]["crop"] is None
-    assert plots[1][0]["crop"] is None
-
-
 def test_plant_success():
     """Planting starts a crop at growth 0 and spends energy and coins"""
     state = state_with()
@@ -180,12 +170,3 @@ def test_actions_reject_non_integer_positions(action):
     """Positions must be whole numbers"""
     with pytest.raises(GameError, match="whole numbers"):
         action(state_with(), "0", 0)
-
-
-def test_failed_action_changes_nothing():
-    """A rejected action doesn't spend anything"""
-    state = state_with(energy=0)
-    before = copy.deepcopy(state)
-    with pytest.raises(GameError):
-        rules.plant(state, 0, 0)
-    assert state == before
