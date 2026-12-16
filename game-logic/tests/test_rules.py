@@ -368,6 +368,7 @@ def test_end_day_ignores_spread_beyond_bottom_right(monkeypatch, direction):
     assert result["plots"][-1][-1]["bug"]
 
 def test_swat_allows_harvesting_a_crop_infested_as_it_ripens():
+    """Swatting a newly infested ripe crop makes it harvestable."""
     row, col = 1, 2
     state = state_with(
         {"crop": config.RIPE_GROWTH - 1},
@@ -396,6 +397,7 @@ def test_swat_allows_harvesting_a_crop_infested_as_it_ripens():
 
 @pytest.mark.parametrize("open_plot", [(1, 2), None], ids=["one-free", "fully-infested"])
 def test_spawn_uses_only_bug_free_plots(monkeypatch, open_plot):
+    """A new bug uses the only open plot or skips spawning on a full field."""
     monkeypatch.setattr(config, "SPREAD_CHANCE", 0)
     state = state_with(day=config.BUGS_START_AFTER_DAY)
     for row in state["plots"]:
@@ -431,3 +433,17 @@ def test_end_day_ignores_spread_beyond_bottom_right(monkeypatch, direction):
     assert result["day"] == 2
     assert count_bugs(result["plots"]) == 1
     assert result["plots"][-1][-1]["bug"]
+
+def test_plant_with_exact_resources_changes_only_the_target_plot():
+    """Planting with just enough resources uses them and updates only the target."""
+    state = state_with(
+        {"crop": 1},
+        energy=config.PLANT_ENERGY,
+        coins=config.PLANT_COINS,
+    )
+    expected = copy.deepcopy(state)
+    expected["energy"] = 0
+    expected["coins"] = 0
+    expected["plots"][1][2]["crop"] = 0
+
+    assert rules.plant(state, 1, 2) == expected
