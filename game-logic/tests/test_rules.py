@@ -435,3 +435,4 @@ def test_plant_with_exact_resources_changes_only_the_target_plot():
     expected["plots"][1][2]["crop"] = 0
 
     assert rules.plant(state, 1, 2) == expected
+    
