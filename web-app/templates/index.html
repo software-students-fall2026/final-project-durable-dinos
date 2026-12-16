@@ -30,6 +30,7 @@
     </form>
   </header>
   {% set seed = url_for('static', filename='images/stage-0.png') %}
+  {% set last_stage = 5 %}
   <main aria-label="Strawberry field">
     {% set costs = {
       "plant": "Plant · %s coins · %s energy" | format(config.PLANT_COINS, config.PLANT_ENERGY),
@@ -48,8 +49,9 @@
                   {% endif %}
                   aria-label="Row {{ r + 1 }}, column {{ loop.index }}, {{ 'empty' if plot.crop is none else 'planted' }}{% if action %}, {{ costs[action] }}{% endif %}">
             {% if plot.crop is not none %}
-              <img src="{{ url_for('static', filename='images/stage-' ~ plot.crop ~ '.png') }}"
-                   alt="{{ 'Strawberry seeds' if plot.crop == 0 else 'Strawberry stage ' ~ plot.crop }}">
+              {% set stage = plot.crop * last_stage // config.RIPE_GROWTH %}
+              <img src="{{ url_for('static', filename='images/stage-' ~ stage ~ '.png') }}"
+                   alt="{{ 'Strawberry seeds' if plot.crop == 0 else 'Ripe strawberry' if plot.crop >= config.RIPE_GROWTH else 'Growing strawberry' }}">
             {% endif %}
             {% if plot.bug %}
               <img class="bug" src="{{ url_for('static', filename='images/bug.png') }}" alt="Bug">
