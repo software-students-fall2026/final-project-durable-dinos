@@ -6,8 +6,7 @@
 
 A turn-based farming game you play in the browser. You start with a small 3×3 field, a handful of coins, and a 30-day season. Each day you spend energy to plant crops, harvest them when they're ripe, and swat the bugs that keep showing up and spreading across your field. When the season ends, you enter your initials and your score goes on the high-score board.
 
-<!-- TODO: add the live link once it's deployed -->
-**Play it online:** _coming soon_
+**Play it online:** [Game Link](http://192.241.248.51)
 
 ## How to play
 
@@ -26,9 +25,11 @@ The system is three containers that talk to each other:
 
 | Subsystem | Folder | What it does | Container image |
 | --- | --- | --- | --- |
-| **Game logic** | [`game-logic/`](game-logic) | Python/Flask API that holds the game rules (planting, bugs, end of day, upgrades) and saves game data to MongoDB | <!-- TODO --> [Docker Hub](https://hub.docker.com/) |
-| **Web app** | [`web-app/`](web-app) | Flask site with the playable farm and high scores | <!-- TODO --> [Docker Hub](https://hub.docker.com/) |
+| **Game logic** | [`game-logic/`](game-logic) | Python/Flask API that holds the game rules (planting, bugs, end of day, upgrades) and saves game data to MongoDB | [Docker Hub](https://hub.docker.com/r/trisolis/durable-dinos-game-logic) |
+| **Web app** | [`web-app/`](web-app) | Flask site with the playable farm and high scores | [Docker Hub](https://hub.docker.com/r/trisolis/durable-dinos-web-app) |
 | **Database** | — | MongoDB that stores games and high scores | [`mongo`](https://hub.docker.com/_/mongo) (official image) |
+
+On every push to main, each subsystem's workflow tests the code, builds the Docker image, pushes it to Docker Hub, and redeploys it on a Digital Ocean droplet
 
 ## Team
 
