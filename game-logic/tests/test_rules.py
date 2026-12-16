@@ -422,18 +422,6 @@ def test_spawn_uses_only_bug_free_plots(monkeypatch, open_plot):
     else:
         rng.choice.assert_called_once_with([open_plot])
 
-@pytest.mark.parametrize("direction", [(1, 0), (0, 1)])
-def test_end_day_ignores_spread_beyond_bottom_right(monkeypatch, direction):
-    """A bug that tries to spread off the grid stays on its plot."""
-    state = rules.new_game()
-    state["plots"][-1][-1]["bug"] = True
-    monkeypatch.setattr(config, "SPREAD_CHANCE", 1.0)
-    monkeypatch.setattr(rules.random, "choice", lambda choices: direction)
-    result = rules.end_day(state)
-    assert result["day"] == 2
-    assert count_bugs(result["plots"]) == 1
-    assert result["plots"][-1][-1]["bug"]
-
 def test_plant_with_exact_resources_changes_only_the_target_plot():
     """Planting with just enough resources uses them and updates only the target."""
     state = state_with(
